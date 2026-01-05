@@ -3,6 +3,8 @@ from models.user import UserCreate, UserResponse
 
 
 app = FastAPI()
+users_db = []
+user_id_counter = 1
 
 @app.get("/")
 def read_root():
@@ -10,8 +12,18 @@ def read_root():
 
 @app.post("/users", response_model=UserResponse)
 def create_user(user: UserCreate):
-    fake_user = {
-        "id": 1,
+    global user_id_counter
+
+    new_user = {
+        "id": user_id_counter,
         "email": user.email
     }
-    return fake_user
+
+    users_db.append(new_user)
+    user_id_counter += 1
+
+    return new_user
+
+@app.get("/users", response_model=list[UserResponse])
+def get_users():
+    return users_db
