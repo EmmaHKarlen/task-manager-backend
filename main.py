@@ -1,10 +1,11 @@
 from fastapi import FastAPI
 from models.user import UserCreate, UserResponse
+from database import Base, engine, SessionLocal
+from models import user_db
 
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
-users_db = []
-user_id_counter = 1
 
 @app.get("/")
 def read_root():
@@ -12,18 +13,27 @@ def read_root():
 
 @app.post("/users", response_model=UserResponse)
 def create_user(user: UserCreate):
-    global user_id_counter
+    db = SessionLocal()
 
-    new_user = {
-        "id": user_id_counter,
-        "email": user.email
-    }
+    db_user = user_db.User(
+        email=user.email,
+        hashed_password=user.password  # זמני! נצפין בהמשך
+    )
 
-    users_db.append(new_user)
-    user_id_counter += 1
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
 
-    return new_user
+    db.close()
+
+    return db_user
 
 @app.get("/users", response_model=list[UserResponse])
 def get_users():
-    return users_db
+    db = SessionLocal()
+
+    users = db.query(user_db.User).all()
+
+    db.close()
+
+    return users
