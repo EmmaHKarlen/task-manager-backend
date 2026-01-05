@@ -2,7 +2,10 @@ from fastapi import FastAPI
 from models.user import UserCreate, UserResponse
 from database import Base, engine, SessionLocal
 from models import user_db
-from security import hash_password
+from security import hash_password, verify_password
+from models.auth import LoginRequest
+from auth_jwt import create_access_token
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -39,12 +42,23 @@ def get_users():
 
     return users
 
-@app.post("/debug")
-def debug_password(user: UserCreate):
+@app.post("/login")
+def login(data: LoginRequest):
+    db = SessionLocal()
+
+    user = db.query(user_db.User).filter(user_db.User.email == data.email).first()
+
+    db.close()
+
+    if not user or not verify_password(data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+    
+    access_token = create_access_token(data={"sub": user.email})
+
     return {
-        "password_received": user.password,
-        "password_length": len(user.password),
-        "password_bytes": len(user.password.encode('utf-8')),
-        "password_repr": repr(user.password),
-        "full_user": user.dict()
+        "access_token": access_token,
+        "token_type": "bearer"
     }
