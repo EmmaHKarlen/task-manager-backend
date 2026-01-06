@@ -91,3 +91,29 @@ def create_task(task: TaskCreate, current_user = Depends(get_current_user), db =
 def get_tasks(current_user = Depends(get_current_user), db = Depends(get_db)):
     tasks = db.query(task_db.Task).filter(or_(task_db.Task.owner_id == current_user.id, task_db.Task.assignee_id == current_user.id)).all()
     return tasks
+
+@app.put("/tasks/{task_id}", response_model=TaskResponse)
+def update_task(task_id: int, task_update: TaskUpdate, current_user = Depends(get_current_user), db = Depends(get_db)):
+    task = db.query(task_db.Task).filter(task_db.Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task ID not found")
+    if task.owner_id != current_user.id and task.assignee_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to update this task")
+    if task_update.assignee_id is not None:
+        assignee = db.query(user_db.User).filter(user_db.User.id == task_update.assignee_id).first()
+        if not assignee:
+            raise HTTPException(status_code=400, detail="Assignee not found") 
+
+    if task_update.title is not None:
+        task.title = task_update.title
+    if task_update.description is not None:
+        task.description = task_update.description
+    if task_update.status is not None:
+        task.status = task_update.status
+    if task_update.due_date is not None:
+        task.due_date = task_update.due_date
+        
+    db.commit()
+    db.refresh(task)
+    return task      
+    
