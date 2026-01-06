@@ -7,6 +7,7 @@ from models.enum import TaskStatus
 from security import hash_password, verify_password
 from models.auth import LoginRequest
 from auth_jwt import create_access_token, get_current_user
+from sqlalchemy import or_
 
 
 Base.metadata.create_all(bind=engine)
@@ -84,3 +85,8 @@ def create_task(task: TaskCreate, current_user = Depends(get_current_user), db =
     db.refresh(db_task)
 
     return db_task
+
+@app.get("/tasks", response_model=list[TaskResponse])
+def get_tasks(current_user = Depends(get_current_user), db = Depends(get_db)):
+    tasks = db.query(task_db.Task).filter(or_(task_db.Task.owner_id == current_user.id, task_db.Task.assignee_id == current_user.id)).all()
+    return tasks
