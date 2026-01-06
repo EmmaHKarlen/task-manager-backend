@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from schemas.user import UserCreate, UserResponse
-from schemas.task import TaskCreate, TaskResponse
+from schemas.task import TaskCreate, TaskResponse, TaskUpdate
 from database import Base, engine, get_db
 from models import user_db, task_db
 from models.enums import TaskStatus
@@ -48,7 +48,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db = Depends(get_db)
             detail="Invalid email or password"
         )
     
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_access_token(data={"sub": str(user.id)})
 
     return {
         "access_token": access_token,

@@ -35,9 +35,7 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         raise credentials_exception
 
     db = SessionLocal()
-    user = db.query(user_db.User).filter(
-        user_db.User.id == int(user_id)
-    ).first()
+    user = db.query(user_db.User).filter(user_db.User.id == int(user_id)).first()
     db.close()
 
     if user is None:
