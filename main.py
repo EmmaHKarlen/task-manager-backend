@@ -1,11 +1,11 @@
 from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from schemas.user import UserCreate, UserResponse
 from schemas.task import TaskCreate, TaskResponse
 from database import Base, engine, get_db
 from models import user_db, task_db
 from models.enums import TaskStatus
 from security import hash_password, verify_password
-from models.auth import LoginRequest
 from auth_jwt import create_access_token, get_current_user
 from sqlalchemy import or_
 from datetime import datetime
@@ -39,10 +39,10 @@ def get_users(db = Depends(get_db)):
     return users
 
 @app.post("/login")
-def login(data: LoginRequest, db = Depends(get_db)):
-    user = db.query(user_db.User).filter(user_db.User.email == data.email).first()
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db = Depends(get_db)):
+    user = db.query(user_db.User).filter(user_db.User.email == form_data.username).first()
 
-    if not user or not verify_password(data.password, user.hashed_password):
+    if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password"
