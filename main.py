@@ -1,7 +1,9 @@
 from fastapi import FastAPI, Depends
-from models.user import UserCreate, UserResponse
-from database import Base, engine, SessionLocal
-from models import user_db
+from schemas.user import UserCreate, UserResponse
+from schemas.task import TaskCreate, TaskResponse
+from database import Base, engine, get_db
+from models import user_db, task_db
+from models.enum import TaskStatus
 from security import hash_password, verify_password
 from models.auth import LoginRequest
 from auth_jwt import create_access_token, get_current_user
@@ -16,9 +18,7 @@ def read_root():
     return {"message": "Hello, World!"}
 
 @app.post("/users", response_model=UserResponse)
-def create_user(user: UserCreate):
-    db = SessionLocal()
-
+def create_user(user: UserCreate, db = Depends(get_db)):
     db_user = user_db.User(
         email=user.email,
         hashed_password=hash_password(user.password)
@@ -28,27 +28,17 @@ def create_user(user: UserCreate):
     db.commit()
     db.refresh(db_user)
 
-    db.close()
-
     return db_user
 
 @app.get("/users", response_model=list[UserResponse])
-def get_users():
-    db = SessionLocal()
-
+def get_users(db = Depends(get_db)):
     users = db.query(user_db.User).all()
-
-    db.close()
 
     return users
 
 @app.post("/login")
-def login(data: LoginRequest):
-    db = SessionLocal()
-
+def login(data: LoginRequest, db = Depends(get_db)):
     user = db.query(user_db.User).filter(user_db.User.email == data.email).first()
-
-    db.close()
 
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(
@@ -69,3 +59,28 @@ def read_current_user(current_user = Depends(get_current_user)):
         "id": current_user.id,
         "email": current_user.email
     }
+
+@app.post("/tasks", response_model=TaskResponse)
+def create_task(task: TaskCreate, current_user = Depends(get_current_user), db = Depends(get_db)):
+    if task.assignee_id is not None:
+        assignee = db.query(user_db.User).filter(user_db.User.id == task.assignee_id).first()
+        if not assignee:
+            raise HTTPException(status_code=400, detail="Assignee not found") 
+        assignee_id = assignee.id 
+    else:
+        assignee_id = current_user.id
+    
+    db_task = task_db.Task(
+        owner_id=current_user.id,
+        status=TaskStatus.PENDING,
+        title=task.title,
+        description=task.description,
+        assignee_id = assignee_id,
+        due_date=task.due_date,
+    )
+
+    db.add(db_task)
+    db.commit()
+    db.refresh(db_task)
+
+    return db_task
