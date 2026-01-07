@@ -8,7 +8,7 @@ from models.enums import TaskStatus
 from security import hash_password, verify_password
 from auth_jwt import create_access_token, get_current_user
 from sqlalchemy import or_
-from datetime import datetime
+
 
 
 Base.metadata.create_all(bind=engine)
@@ -67,7 +67,7 @@ def create_task(task: TaskCreate, current_user = Depends(get_current_user), db =
     if task.assignee_id is not None:
         assignee = db.query(user_db.User).filter(user_db.User.id == task.assignee_id).first()
         if not assignee:
-            raise HTTPException(status_code=400, detail="Assignee not found") 
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Assignee not found") 
         assignee_id = assignee.id 
     else:
         assignee_id = current_user.id
@@ -96,13 +96,13 @@ def get_tasks(current_user = Depends(get_current_user), db = Depends(get_db)):
 def update_task(task_id: int, task_update: TaskUpdate, current_user = Depends(get_current_user), db = Depends(get_db)):
     task = db.query(task_db.Task).filter(task_db.Task.id == task_id).first()
     if not task:
-        raise HTTPException(status_code=404, detail="Task ID not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task ID not found")
     if task.owner_id != current_user.id and task.assignee_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized to update this task")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update this task")
     if task_update.assignee_id is not None:
         assignee = db.query(user_db.User).filter(user_db.User.id == task_update.assignee_id).first()
         if not assignee:
-            raise HTTPException(status_code=400, detail="Assignee not found") 
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Assignee not found") 
 
     if task_update.title is not None:
         task.title = task_update.title
@@ -121,11 +121,11 @@ def update_task(task_id: int, task_update: TaskUpdate, current_user = Depends(ge
 def delete_task(task_id: int, current_user = Depends(get_current_user), db = Depends(get_db)):
     task = db.query(task_db.Task).filter(task_db.Task.id == task_id).first()
     if not task:
-        raise HTTPException(status_code=404, detail="Task ID not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task ID not found")
     if task.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized to delete this task")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to delete this task")
     db.delete(task)
     db.commit()
-    
+
     
     
