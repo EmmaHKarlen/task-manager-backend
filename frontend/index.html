@@ -4,66 +4,6 @@
     <meta charset="UTF-8">
     <title>Task Manager</title>
 </head>
-<script>
-    async function login() {
-        const email = document.getElementById("email").value;
-        const password = document.getElementById("password").value;
-
-        const response = await fetch("http://127.0.0.1:8000/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded"
-            },
-            body: new URLSearchParams({
-                username: email,
-                password: password
-            })
-        });
-
-        if (!response.ok) {
-            alert("Login failed");
-            return;
-        }
-
-        const data = await response.json();
-        localStorage.setItem("token", data.access_token);
-
-        alert("Login successful!");
-    }
-
-    async function loadTasks() {
-        const token = localStorage.getItem("token");
-
-        if (!token) {
-            alert("Please login first");
-            return;
-        }
-
-        const response = await fetch("http://127.0.0.1:8000/tasks", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        });
-
-        if (!response.ok) {
-            alert("Failed to load tasks");
-            return;
-        }
-
-        const tasks = await response.json();
-
-        const tasksList = document.getElementById("tasks");
-        tasksList.innerHTML = "";
-
-        for (const task of tasks) {
-            const li = document.createElement("li");
-            li.textContent = task.title + " (" + task.status + ")";
-            tasksList.appendChild(li);
-        }
-    }
-</script>
-
 <body>
 
     <h1>Login</h1>
@@ -76,10 +16,141 @@
 
     <hr />
 
+    <h2>Create Task</h2>
+
+    <input id="task-title" type="text" placeholder="Title" />
+    <br />
+
+    <textarea id="task-description" placeholder="Description"></textarea>
+    <br />
+
+    <input id="task-assignee" type="number" placeholder="Assignee ID (optional)" />
+    <br />
+
+    <input id="task-due-date" type="datetime-local" />
+    <br />
+
+    <button onclick="createTask()">Create task</button>
+
+    <hr />
+
     <h2>Tasks</h2>
     <button onclick="loadTasks()">Load tasks</button>
 
     <ul id="tasks"></ul>
+
+    <script>
+        async function login() {
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+
+            const response = await fetch("http://127.0.0.1:8000/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: new URLSearchParams({
+                    username: email,
+                    password: password
+                })
+            });
+
+            if (!response.ok) {
+                alert("Login failed");
+                return;
+            }
+
+            const data = await response.json();
+            localStorage.setItem("token", data.access_token);
+
+            alert("Login successful");
+        }
+
+        async function loadTasks() {
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                alert("Please login first");
+                return;
+            }
+
+            const response = await fetch("http://127.0.0.1:8000/tasks", {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+
+            if (!response.ok) {
+                alert("Failed to load tasks");
+                return;
+            }
+
+            const tasks = await response.json();
+
+            const tasksList = document.getElementById("tasks");
+            tasksList.innerHTML = "";
+
+            for (const task of tasks) {
+                const li = document.createElement("li");
+                li.textContent = task.title + " (" + task.status + ")";
+                tasksList.appendChild(li);
+            }
+        }
+
+        async function createTask() {
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                alert("Please login first");
+                return;
+            }
+
+            const title = document.getElementById("task-title").value;
+            const description = document.getElementById("task-description").value;
+            const assigneeValue = document.getElementById("task-assignee").value;
+            const dueDateValue = document.getElementById("task-due-date").value;
+
+            if (!title) {
+                alert("Title is required");
+                return;
+            }
+
+            const taskData = {
+                title: title,
+                description: description || null
+            };
+
+            if (assigneeValue) {
+                taskData.assignee_id = Number(assigneeValue);
+            }
+
+            if (dueDateValue) {
+                taskData.due_date = dueDateValue;
+            }
+
+            const response = await fetch("http://127.0.0.1:8000/tasks", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify(taskData)
+            });
+
+            if (!response.ok) {
+                alert("Failed to create task");
+                return;
+            }
+
+            document.getElementById("task-title").value = "";
+            document.getElementById("task-description").value = "";
+            document.getElementById("task-assignee").value = "";
+            document.getElementById("task-due-date").value = "";
+
+            await loadTasks();
+        }
+    </script>
 
 </body>
 </html>
