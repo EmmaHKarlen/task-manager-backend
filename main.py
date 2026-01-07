@@ -116,4 +116,16 @@ def update_task(task_id: int, task_update: TaskUpdate, current_user = Depends(ge
     db.commit()
     db.refresh(task)
     return task      
+
+@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int, current_user = Depends(get_current_user), db = Depends(get_db)):
+    task = db.query(task_db.Task).filter(task_db.Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task ID not found")
+    if task.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this task")
+    db.delete(task)
+    db.commit()
+    
+    
     
