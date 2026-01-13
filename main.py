@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.middleware.cors import CORSMiddleware
 from schemas.user import UserCreate, UserResponse
 from schemas.task import TaskCreate, TaskResponse, TaskUpdate
 from database import Base, engine, get_db
@@ -8,12 +9,19 @@ from models.enums import TaskStatus
 from security import hash_password, verify_password
 from auth_jwt import create_access_token, get_current_user
 from sqlalchemy import or_
-
-
+from typing import Optional
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], 
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def read_root():
@@ -88,8 +96,13 @@ def create_task(task: TaskCreate, current_user = Depends(get_current_user), db =
     return db_task
 
 @app.get("/tasks", response_model=list[TaskResponse])
-def get_tasks(current_user = Depends(get_current_user), db = Depends(get_db)):
-    tasks = db.query(task_db.Task).filter(or_(task_db.Task.owner_id == current_user.id, task_db.Task.assignee_id == current_user.id)).all()
+def get_tasks(status: Optional[TaskStatus] = None, limit: int = 10, offset: int = 0, current_user = Depends(get_current_user), db = Depends(get_db)):
+    query = db.query(task_db.Task).filter(or_(task_db.Task.owner_id == current_user.id, task_db.Task.assignee_id == current_user.id))
+    if status is not None:
+        query = query.filter(task_db.Task.status == status)
+    query = query.offset(offset).limit(limit)
+    tasks = query.all()
+    
     return tasks
 
 @app.put("/tasks/{task_id}", response_model=TaskResponse)
